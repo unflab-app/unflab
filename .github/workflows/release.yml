@@ -10,6 +10,14 @@ on:
     tags: ["v*"]
   workflow_dispatch: {}
 
+# A newer tag supersedes one still building: tags come in bursts when
+# several bumps are merged, and only the last needs to publish. Its
+# FILEHISTORY indexes any release it finds missing, so a cancelled one
+# leaves no gap.
+concurrency:
+  group: release
+  cancel-in-progress: true
+
 permissions:
   contents: write
   # actions: write is for the pages.yml dispatch at the end of the
@@ -175,6 +183,47 @@ jobs:
             fi
           done
 
+      # FILEHISTORY.txt is every file every release has shipped, by
+      # hash: `install` copies files byte for byte, so it is how `get
+      # --list-updates` tells which release an installed binary came
+      # from. Each release extends the previous one's. Any release it
+      # doesn't cover -- all of them, the first time -- is indexed from
+      # its published archives first, so a missing asset heals itself.
+      - name: Extend the file history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          hist=dist/FILEHISTORY.txt
+          prev=$(gh release list --repo "$GITHUB_REPOSITORY" \
+                   --limit 1 --json tagName -q '.[0].tagName' || true)
+          if [ -n "$prev" ]; then
+            gh release download "$prev" --repo "$GITHUB_REPOSITORY" \
+              --pattern FILEHISTORY.txt --dir prev 2>/dev/null &&
+              cp prev/FILEHISTORY.txt "$hist" ||
+              echo "$prev has no FILEHISTORY.txt -- rebuilding it"
+          fi
+
+          covered=$(sed -n 's/^# releases://p' "$hist" 2>/dev/null || true)
+          missing=""
+          for t in $(gh release list --repo "$GITHUB_REPOSITORY" \
+                       --limit 1000 --json tagName -q '.[].tagName'); do
+            case " $covered " in *" $t "*) ;; *) missing="$missing $t" ;; esac
+          done
+          if [ -n "$missing" ]; then
+            echo "indexing:$missing"
+            scripts/fetch-releases.sh cache $missing
+            scripts/filehistory.py backfill --history "$hist" --cache cache
+          fi
+
+          scripts/filehistory.py add --history "$hist" \
+            --release "$GITHUB_REF_NAME" --dir dist
+          for s in dist/SHA256SUMS-*.txt; do
+            arch=${s#dist/SHA256SUMS-}; arch=${arch%.txt}
+            scripts/filehistory.py condense --history "$hist" \
+              --arch "$arch" --out "dist/FILEHISTORY-$arch.txt"
+          done
+
       # index.txt is what `get` reads to resolve a name to a release
       # asset. The generator writes it, rather than this workflow
       # rebuilding the same thing in YAML -- the column layout is a
@@ -211,6 +260,8 @@ jobs:
             dist/SHA256SUMS-*.txt
             dist/index.txt
             dist/BUILD-KEYS.txt
+            dist/FILEHISTORY.txt
+            dist/FILEHISTORY-*.txt
           generate_release_notes: true
 
       # The site takes index.txt and the per-package versions from the

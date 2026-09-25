@@ -21,6 +21,8 @@ the gate is what proves none of it survived into the artefact.
     scripts/package.sh          staged tree -> dist/*.tar.gz
     scripts/litmus-test.sh      install into a throwaway HOME and use it
     scripts/build-key.sh        content hash deciding what gets rebuilt
+    scripts/filehistory.py      every file every release shipped, by hash
+    scripts/fetch-releases.sh   cache published archives for filehistory.py
     scripts/templates/          install.sh and the curl|sh bootstrap
     docs/, docmd.config.json    GENERATED — never edit by hand
 
@@ -351,6 +353,33 @@ none at all. It is the counterpart to `build-key.sh`: that one answers
 default to doing more work rather than less when a path is unfamiliar,
 so a file added to the repo can never silently skip a build.
 
+### The file history
+
+Each release publishes `FILEHISTORY.txt` — one row per distinct file
+any release has shipped: hash, package, version, Mach-O UUID and
+minimum macOS, tar mode/size/mtime, first and last release — and a
+condensed `FILEHISTORY-<arch>.txt` of just the binaries, which the
+site serves and `get --list-updates` reads. `install` copies files
+byte for byte, so that is how an installed binary is traced back to a
+release without anything recording what was installed.
+
+The release job extends the previous release's file, and indexes any
+release it doesn't cover from its published archives first. To redo
+it locally:
+
+    scripts/fetch-releases.sh cache/releases           # once; kept
+    scripts/filehistory.py backfill --history cache/FILEHISTORY.txt \
+        --cache cache/releases
+
+The `pm` column is `unflab` for everything indexed here. It exists so
+another installer's known builds (webi's) could be listed too, and
+every reader filters on it.
+
+Builds are not reproducible, so a rebuild is visible: after a Y bump
+every installed package reports as "rebuilt since installed", same
+version, newer build. That is true, and one more reason to keep Y
+still.
+
 ### Batch package changes into one Z
 
 Several bumps arriving as separate PRs should become **one** Z, not one
@@ -369,9 +398,9 @@ run builds only B. A was never built by anything. (This happened while
 adding typst: a shfmt merge cancelled the typst build, and the
 replacement run built only shfmt.)
 
-`release.yml` has no concurrency group at all, so several tags in quick
-succession do not cancel each other — they run concurrently and fight
-over a small macOS runner pool instead.
+`release.yml` cancels too: a newer tag supersedes one still building,
+and publishes a release that covers both. The cancelled tag gets no
+release; its FILEHISTORY rows arrive with the next one.
 
 The rhythm that avoids all of it:
 

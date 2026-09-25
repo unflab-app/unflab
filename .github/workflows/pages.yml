@@ -68,12 +68,23 @@ jobs:
       # back as a shell script, not a rendered HTML page, or `curl | sh`
       # would pipe markup into a shell.
       - name: Add bootstrap and index to the built site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cp site-extra/get site/get
           cp site-extra/unflab site/unflab
           cp site-extra/index.txt site/index.txt
           cp -R site-extra/stub site/stub
+          # What `get --list-updates` identifies installed binaries by.
+          # Taken from the same release as index.txt, so the two agree
+          # on what is current. Absent from releases before it existed;
+          # --list-updates says so rather than the deploy failing.
+          if [ -f release-assets.txt ]; then
+            gh release download --repo "$GITHUB_REPOSITORY" \
+              --pattern 'FILEHISTORY-*.txt' --dir site 2>/dev/null ||
+              echo "latest release has no FILEHISTORY -- skipping"
+          fi
           # Served without an extension, so make sure it looks right.
           head -1 site/get
           test "$(head -c 2 site/get)" = '#!'

@@ -85,7 +85,8 @@ for f in "$@"; do
     # helper: served from the site, never staged into a package. The
     # docs generator, prereqs, bump and check-updates likewise touch
     # no artefact -- verified with build-key.sh, which does not hash
-    # any of them.
+    # any of them. fetch-releases and filehistory read what a release
+    # has already published.
     docs/*|\
     site-extra/*|\
     scripts/generate-docs.py|\
@@ -95,6 +96,8 @@ for f in "$@"; do
     scripts/bump.sh|\
     scripts/check-updates.sh|\
     scripts/install-local.sh|\
+    scripts/fetch-releases.sh|\
+    scripts/filehistory.py|\
     docmd.config.base.json|\
     docmd.config.json|\
     README.md|\

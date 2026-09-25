@@ -97,12 +97,20 @@ unflab jq mlr                 # install more
 unflab --uninstall ftp        # remove one
 unflab --purge doggo          # remove it and its config files
 unflab --list                 # see what there is
+unflab --list-updates         # see what has a newer build
 ```
 
 It is not a package manager and doesn't want to become one. It keeps no
 database, records no state, and updates nothing behind your back — it
 re-runs the same one-liner you started with, so you don't have to retype
-it. 
+it.
+
+`--list-updates` works without any record of what you installed: every
+file unflab ships is copied byte for byte, so it hashes what is in your
+bin directory and looks the hashes up in a list of every binary every
+release has shipped. Add `-v` to see everything it found, including
+files that aren't unflab's. There is no `--update`. Well, there is, but
+it won't.
 
 Delete it if its presence offends you; nothing depends on it, and
 

@@ -76,6 +76,7 @@ $UNDERLINE${DIM}https://unflab.app/$RESET
     $COMMAND$SELF$RESET $FLAG--uninstall $NAMES ${COMMENT}remove$RESET
     $COMMAND$SELF$RESET $FLAG--purge     $NAMES ${COMMENT}remove, including config files$RESET
     $COMMAND$SELF$RESET $FLAG--list$RESET $NELLIP                     ${COMMENT}list available package names$RESET
+    $COMMAND$SELF$RESET $FLAG--list-updates$RESET                 ${COMMENT}list installed utilities with newer builds$RESET
 
   ${UNDERLINE}Options:$RESET
     $FLAG--prefix $PARAM${CO}dir${CC}$RESET ${COMMENT}install somewhere else (usually $BOLD$DEFAULT_PATH$NORMAL$DIM)$RESET

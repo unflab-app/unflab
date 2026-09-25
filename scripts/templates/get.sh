@@ -42,6 +42,7 @@ finished=     # We've seen the last arg and are done parsing all args
 prefix=       # Non-default location to install (usually $HOME/.local)
 questionable= # Was 'install'/'uninstall'/etc. included as a bare word?  Could be a brew habit
 cmds=         # List of command flags
+verbose=      # Say more (--list-updates: everything found, not only what matters)
 
 interpret_arg() {
   arg="$1"
@@ -85,6 +86,9 @@ interpret_arg() {
       -u | --uninstall) cmds+=",uninstall" ;;
       -x | --purge)     cmds+=",purge" ;;
       -l | --list)      cmds+=",list" ;;
+      -L | --list-updates) cmds+=",list-updates" ;;
+           --update)    cmds+=",update" ;;
+      -v | --verbose)   verbose=1 ;;
       -p | --prefix)    want_prefix=1 ;;
            --prefix=*)  prefix="${arg#--prefix=}" ;;
       -k | --keep)      keep=1 ;;
@@ -111,7 +115,7 @@ GREEN=; YELLOW=; BLUE=;
 MAGENTA=; CYAN=; WHITE=;
 DIM=; NORMAL=; BOLD=; NO_BOLD=;
 ITALIC=; NO_ITALIC=; UNDERLINE=; NO_UNDERLINE=
-CO="<"; CC=">"; ELLIP="..."; NELLIP="   "
+CO="<"; CC=">"; ELLIP="..."; NELLIP="   "; ARROW="->"
 EM1="‘"; EM0="’"
 
 # Interactivity is decided by *opening* /dev/tty, not by testing it.
@@ -136,7 +140,7 @@ if [ ! "$no_color" ]; then
   BOLD="$ESC[1m";				NO_BOLD="$ESC[22m";
   ITALIC="$ESC[3m";			NO_ITALIC="$ESC[23m";
   UNDERLINE="$ESC[4m";	NO_UNDERLINE="$ESC[24m";
-  CO="‹";		CC="›";			ELLIP="…";		NELLIP=" "
+  CO="‹";		CC="›";			ELLIP="…";		NELLIP=" ";		ARROW="→"
   EM1="$EM1$ITALIC$UNDERLINE"  EM0="$NO_UNDERLINE$NO_ITALIC$EM0"
 fi
   
@@ -179,6 +183,9 @@ ${UNDERLINE}Options are passed to each package's installer:${NO_UNDERLINE}
   $FLAG-u $RESET|$FLAG --uninstall     ${COMMENT}remove one or more previously installed utilities$RESET
   $FLAG-x $RESET|$FLAG --purge         ${COMMENT}remove it and its config files$RESET
   $FLAG-l $RESET|$FLAG --list          ${COMMENT}list the available utilities$RESET
+  $FLAG-L $RESET|$FLAG --list-updates  ${COMMENT}list installed utilities with newer builds available$RESET
+  $FLAG     --update        ${COMMENT}update installed utilities (not really; try it)$RESET
+  $FLAG-v $RESET|$FLAG --verbose       ${COMMENT}with --list-updates, list everything found$RESET
   $FLAG-p $RESET|$FLAG --prefix ${PARAM}DIR    ${COMMENT}install somewhere other than $prefix$RESET
   $FLAG-k $RESET|$FLAG --keep          ${COMMENT}keep the downloaded packages after installing$RESET
   $FLAG     --no-plain      ${COMMENT}don't create unprefixed name symlinks (eg. timeout -> gtimeout)$RESET
@@ -239,6 +246,8 @@ case "$command" in
   uninstall) uninstall=1; no_helper=1 ;;
   purge)     purge=1; uninstall=1; no_helper=1 ;;
   list)      list=1; no_helper=1 ;;
+  list-updates) list_updates=1; no_helper=1 ;;
+  update)    list_updates=1; update=1; no_helper=1 ;;
   *)         need_usage="Unknown command: $command"; echo ;;
 esac
 
@@ -257,7 +266,8 @@ prefix="${prefix:-${PREFIX:-${HOME:-.}/.local/bin}}"
 # own installer still has to be told what was asked for -- it's the thing
 # that actually does the work.
 #
-# --keep, --list, --no-helper and --no-checksum are ours alone and are
+# --keep, --list, --list-updates, --update, --verbose, --no-helper and
+# --no-checksum are ours alone and are
 # deliberately not passed on; install.sh doesn't know them and would
 # exit 2.
 install_flags="--prefix $prefix"
@@ -281,7 +291,7 @@ if [ "$need_usage" != '' ]; then
 fi
 
 # If no utilities were specified, show the help.
-if [ -z "$utils$list" ]; then
+if [ -z "$utils$list$list_updates" ]; then
   usage >&2
   throw "no utility named."
 fi
@@ -418,6 +428,260 @@ cleanup() {
   fi
 }
 trap cleanup EXIT INT TERM
+
+# --list-updates: installed binaries are identified by hash against
+# FILEHISTORY-<arch>.txt (sha256, pm, package, version, name, alias,
+# first_release, current). See scripts/filehistory.py.
+check_updates() {
+  HISTORY="$($CURL "$BASE_URL/FILEHISTORY-$ARCH.txt" 2>/dev/null || true)"
+  [ -z "$HISTORY" ] && throw "couldn't fetch the file history from $BASE_URL/FILEHISTORY-$ARCH.txt"
+  [ -d "$prefix" ] || throw "$prefix doesn't exist, so nothing is installed there."
+
+  printf '%s\n' "$HISTORY" > "$TMP/history"
+  printf '%s\n' "$INDEX" > "$TMP/index"
+  : > "$TMP/files"; : > "$TMP/links"; : > "$TMP/hints"; : > "$TMP/updates"
+
+  # Without -v, only names unflab has ever installed are hashed.
+  known=" $(awk -F'\t' '!/^#/ && $2 == "unflab" {
+      print $5; if ($6 != "-") { sub(/^!/, "", $6); print $6 } }' "$TMP/history" |
+    sort -u | tr '\n' ' ')"
+
+  base="${prefix%/*}"
+  set --
+  for f in "$prefix"/*; do
+    n="${f##*/}"
+    [ "$n" = unflab ] && continue
+    case "$known" in *" $n "*) is_known=1 ;; *) is_known= ;; esac
+    [ -n "$is_known$verbose" ] || continue
+
+    # webi installs under <base>/opt/<pkg>-v<version>/bin/.
+    hint=-
+    for w in "$base"/opt/*/bin/"$n"; do [ -e "$w" ] && hint=webi && break; done
+
+    if [ -L "$f" ]; then
+      printf 'L\t%s\t%s\t%s\n' "$n" "$(readlink "$f")" "$hint" >> "$TMP/links"
+    elif [ -f "$f" ]; then
+      printf '%s\t%s\n' "$n" "$hint" >> "$TMP/hints"
+      set -- "$@" "$f"
+    fi
+  done
+  if [ $# -gt 0 ]; then
+    shasum -a 256 "$@" | awk '{ h = substr($0, 1, 64); p = substr($0, 67)
+      sub(/.*\//, "", p); print "F\t" p "\t" h }' >> "$TMP/files"
+  fi
+
+  # Named utilities narrow the report to their packages.
+  only=" "
+  for u in $utils; do lookup "$u" && only="$only$package "; done
+
+  awk -F'\t' -v H="$TMP/history" -v I="$TMP/index" -v W="$TMP/hints" \
+      -v U="$TMP/updates" -v only="$only" -v verbose="$verbose" \
+      -v quiet="$update" -v prefix="$prefix" -v home="${HOME:-}" \
+      -v B="$BOLD" -v D="$DIM" -v R="$RESET" -v Y="$YELLOW" -v G="$GREEN" \
+      -v M="$MAGENTA" -v C="$CYAN" -v ARROW="$ARROW" '
+    function sorted(set, out,   n, k, i, j, t) {
+      n = 0
+      for (k in set) out[++n] = k
+      for (i = 2; i <= n; i++) {
+        t = out[i]
+        for (j = i - 1; j > 0 && out[j] > t; j--) out[j + 1] = out[j]
+        out[j + 1] = t
+      }
+      return n
+    }
+    function tilde(p) {
+      if (home != "" && index(p, home "/") == 1) return "~" substr(p, length(home) + 1)
+      return p
+    }
+    function wanted(pk) { return only == " " || index(only, " " pk " ") }
+    function heading(s) { if (!quiet) print "\n" B s R }
+    function line(a, b) {
+      if (quiet) return
+      if (b == "") print "  " a
+      else printf "  %-14s %s\n", a, b
+    }
+    function whose(t, hint) {
+      if (t ~ /^\.\.\/opt\// || t ~ /\/\.local\/opt\//) return "webi, probably"
+      if (t ~ /^\/opt\/homebrew\// || t ~ /\/Cellar\//) return "Homebrew"
+      if (hint == "webi") return "webi, probably"
+      return ""
+    }
+
+    FILENAME == H {
+      if (/^#/) next
+      sha = $1; pm = $2; pk = $3
+      if (pm == "unflab") {
+        ours[$5] = pk
+        if ($6 != "-") { a = $6; sub(/^!/, "", a); ours[a] = pk }
+        if ($8 == "1") now[$5] = pk
+      }
+      if (!(sha in hpk) || $8 == "1") {
+        hpm[sha] = pm; hpk[sha] = pk; hver[sha] = $4; hcur[sha] = $8
+      }
+      next
+    }
+    FILENAME == I {
+      if (($4 == "" || $4 == "build") && ($5 == "" || $5 == $1)) latest[$1] = $3
+      next
+    }
+    FILENAME == W { hint[$1] = $2; next }
+
+    $1 == "F" {
+      n = $2; h = $3
+      if (!(h in hpk)) {
+        if (n in ours) { if (wanted(ours[n])) notours[n] = "" }
+        else if (verbose) other[n] = ""
+        next
+      }
+      if (hpm[h] != "unflab") {
+        notours[n] = hpm[h] "\047s " hpk[h] " " hver[h]
+        next
+      }
+      mine[n] = 1
+      # A binary that has moved package updates through its current one.
+      pk = (n in now) ? now[n] : hpk[h]
+      if (!wanted(pk)) next
+      if (hcur[h] == "1")           st = 1
+      else if (!(pk in latest))     st = 4
+      else if (pk != hpk[h] || latest[pk] != hver[h]) st = 3
+      else                          st = 2
+      if (st > status[pk]) { status[pk] = st; have[pk] = hver[h]; was[pk] = hpk[h] }
+      next
+    }
+
+    $1 == "L" {
+      n = $2; t = $3
+      if (t !~ /\// && (t in mine)) {
+        if (verbose && wanted((t in now) ? now[t] : ours[t])) alias[n] = t
+        next
+      }
+      w = whose(t, $4)
+      if ((n in ours && wanted(ours[n])) || verbose)
+        links[n] = ARROW " " t (w != "" ? "  " D "(" w ")" R : "")
+      next
+    }
+
+    END {
+      for (pk in status) {
+        if (status[pk] == 1) up[pk] = 1
+        else if (status[pk] == 2) rebuilt[pk] = 1
+        else if (status[pk] == 3) outdated[pk] = 1
+        else gone[pk] = 1
+      }
+
+      if ((n = sorted(outdated, o))) {
+        heading("Updates available:")
+        for (i = 1; i <= n; i++) {
+          pk = o[i]
+          line(pk, have[pk] " " ARROW " " G latest[pk] R \
+               (was[pk] != pk ? "  " D "(installed as the " was[pk] " package)" R : ""))
+          print pk > U
+        }
+      }
+      if ((n = sorted(rebuilt, o))) {
+        heading("Rebuilt since installed:")
+        for (i = 1; i <= n; i++) {
+          line(o[i], have[o[i]] "  " D "(same version, newer build)" R)
+          print o[i] > U
+        }
+      }
+      if ((n = sorted(gone, o))) {
+        heading("No longer offered by unflab:")
+        for (i = 1; i <= n; i++) line(o[i], have[o[i]])
+      }
+
+      for (k in links) if (k in ours) notlink[k] = links[k]
+      for (k in notours) all_not[k] = 1
+      for (k in notlink) all_not[k] = 1
+      if ((n = sorted(all_not, o))) {
+        heading("Not Unflab:")
+        for (i = 1; i <= n; i++) {
+          k = o[i]
+          if (k in notlink) d = notlink[k]
+          else {
+            w = whose("", hint[k])
+            d = notours[k] != "" ? notours[k] : (w != "" ? w : "unrecognised build")
+            d = D "(" d ")" R
+          }
+          line(k, d)
+        }
+      }
+
+      nu = sorted(up, o)
+      if (verbose && nu) {
+        heading("Up to date:")
+        for (i = 1; i <= nu; i++) line(o[i], have[o[i]])
+      }
+      if (verbose && (n = sorted(alias, o))) {
+        heading("Aliases:")
+        for (i = 1; i <= n; i++) line(o[i], ARROW " " alias[o[i]])
+      }
+      if (verbose) {
+        for (k in links) if (!(k in ours)) otherlinks[k] = 1
+        if ((n = sorted(otherlinks, o))) {
+          heading("Other symlinks:")
+          for (i = 1; i <= n; i++) line(o[i], links[o[i]])
+        }
+        if ((n = sorted(other, o))) {
+          heading("Other files:")
+          for (i = 1; i <= n; i++) {
+            w = whose("", hint[o[i]])
+            line(o[i], w != "" ? D "(" w ")" R : "")
+          }
+        }
+      }
+
+      if (quiet) exit
+      total = 0; for (pk in status) total++
+      print ""
+      if (!total)
+        print "Nothing from unflab found in " tilde(prefix) "."
+      else if (nu == total)
+        print "All " total " unflab package(s) in " tilde(prefix) " are up to date."
+      else if (nu && !verbose)
+        print nu " more up to date. " D "(-v lists them)" R
+    }' "$TMP/history" "$TMP/index" "$TMP/hints" "$TMP/files" "$TMP/links"
+}
+
+suggest_updates() {
+  cmd="unflab"
+  [ "$prefix" = "${HOME:-.}/.local/bin" ] || cmd="$cmd --prefix $prefix"
+  cmd="$cmd --install $(tr '\n' ' ' < "$TMP/updates" | sed 's/ $//')"
+
+  echo ""
+  echo "As Unflab is decidedly not a package manager, it does not include an"
+  echo "${EM1}update${EM0} function."
+  echo ""
+  if [ ! -s "$TMP/updates" ]; then
+    echo "However, you can see which of the utilities installed have newer"
+    echo "versions available by checking ${COMMAND}unflab --list-updates${RESET}, where"
+    echo "you'll see that there aren't any."
+    echo ""
+    return 0
+  fi
+  echo "However, you can see which of the utilities installed have newer"
+  echo "versions available by checking ${COMMAND}unflab --list-updates${RESET}, where"
+  echo "you'll see that you can manually perform the updates available now"
+  echo "yourself by copypasting this command:"
+  echo ""
+  echo "    $COMMAND$cmd$RESET"
+  echo ""
+
+  command -v pbcopy >/dev/null 2>&1 || return 0
+  (exec </dev/tty) 2>/dev/null || return 0
+  printf 'Would you like this command to be copied to your clipboard? (Y/N) ' >/dev/tty
+  read -r answer </dev/tty || { echo ""; return 0; }
+  case "$answer" in
+    y|Y|yes|Yes|YES)
+      printf '%s' "$cmd" | pbcopy && echo "Copied." ;;
+  esac
+}
+
+if [ -n "$list_updates" ]; then
+  check_updates
+  [ -n "$update" ] && suggest_updates
+  exit 0
+fi
 
 # Track what utils we've processed
 ok=""
