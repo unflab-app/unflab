@@ -204,7 +204,7 @@ for entry in sorted(os.listdir(os.path.join(ROOT_DIR, "utils"))):
 
     # Line 1 of a recipe is "# <name> -- <description>".
     first = open(recipe, encoding="utf-8").readline()
-    m = re.match(r"^#[^-]*--\s*(.*)$", first)
+    m = re.match(r"^#\s*\S+\s+--\s*(.*)$", first)
     recipe_desc = m.group(1).strip() if m else ""
 
     pkgs = packages_of(recipe, dir_, name) if kind == "build" else [name]
