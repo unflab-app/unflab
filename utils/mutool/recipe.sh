@@ -26,13 +26,13 @@
 # See unflab_build for what that trade actually costs.
 
 UNFLAB_NAME=mutool
-UNFLAB_VERSION=1.28.6
+UNFLAB_VERSION=1.28.7
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://mupdf.com/
 UNFLAB_LICENSE=AGPL-3.0-or-later
-UNFLAB_SOURCE=https://mupdf.com/downloads/archive/mupdf-1.28.6-source.tar.gz
+UNFLAB_SOURCE=https://mupdf.com/downloads/archive/mupdf-1.28.7-source.tar.gz
 UNFLAB_CHECK=html:https://mupdf.com/releases/:mupdf
-UNFLAB_SHA256=dc85000640a45d90ca9b77b061f6ca67cce0c4d4fbecf8819647baf573eef101
+UNFLAB_SHA256=4052527c5064dc15033f8c2d842665afd409be520c9f52945ef703e5dec9d3ea
 UNFLAB_ATTEST='none:upstream download page publishes no checksum or signature'
 UNFLAB_TOOLCHAIN="c c++ make"
 UNFLAB_CLASS=1
