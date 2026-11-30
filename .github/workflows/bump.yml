@@ -111,8 +111,9 @@ jobs:
 
             # One branch per recipe, not per version: a newer upstream
             # release replaces the open proposal instead of stacking a
-            # second PR beside it.
-            branch="bump/$recipe"
+            # second PR beside it. A part (duti/dutis) gets a flat name:
+            # git can't hold bump/duti and bump/duti/dutis at once.
+            branch="bump/${recipe//\//-}"
             title="$recipe $version"
 
             pr=$(gh pr list --head "$branch" --state open --limit 1 \
@@ -171,7 +172,7 @@ jobs:
               evidence="This upstream publishes nothing to verify against; see UNFLAB_ATTEST in the recipe. The pin below is what was downloaded, nothing more."
             fi
 
-            git add "utils/$recipe"
+            git add "utils/${recipe%%/*}"
             msg="$(printf '%s\n\n%s\n\n%s\n' \
               "$recipe: $version" \
               "Automated version bump. The recipe's declarations are rewritten; comments mentioning the old version are deliberately left alone for a human to update." \
