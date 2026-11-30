@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bump.sh <recipe> <new-version> -- rewrite a recipe to a new upstream
+# bump.sh <recipe>[/<part>] <new-version> -- rewrite a recipe to a new upstream
 # version, re-pinning UNFLAB_SHA256 from the tarball it names.
 #
 # Only UNFLAB_VERSION and UNFLAB_SOURCE are rewritten. The version
@@ -11,23 +11,61 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-RECIPE_NAME="${1:?usage: bump.sh <recipe> <new-version>}"
-NEW_VERSION="${2:?usage: bump.sh <recipe> <new-version>}"
-RECIPE="$ROOT_DIR/utils/$RECIPE_NAME/recipe.sh"
+USAGE="usage: bump.sh <recipe>[/<part>] <new-version>"
+RECIPE_NAME="${1:?$USAGE}"
+NEW_VERSION="${2:?$USAGE}"
 
-[ -f "$RECIPE" ] || { echo "bump.sh: no such recipe: $RECIPE_NAME" >&2; exit 1; }
+# <recipe>/<part> bumps a second upstream pinned in the same recipe --
+# duti/dutis -- through its UNFLAB_<PART>_* variables. It is the name
+# check-updates.sh reports it under, so its output can be fed back here.
+case "$RECIPE_NAME" in
+  */*)
+    RECIPE_DIR="${RECIPE_NAME%%/*}"
+    PART="$(printf '%s' "${RECIPE_NAME#*/}" | tr 'a-z' 'A-Z')"
+    P="UNFLAB_${PART}_"
+    ;;
+  *)
+    RECIPE_DIR="$RECIPE_NAME"
+    PART=""
+    P="UNFLAB_"
+    ;;
+esac
+RECIPE="$ROOT_DIR/utils/$RECIPE_DIR/recipe.sh"
 
-old_version="$(sed -n 's/^UNFLAB_VERSION=//p' "$RECIPE" | head -1 | tr -d '"')"
-old_source="$(sed -n 's/^UNFLAB_SOURCE=//p' "$RECIPE" | head -1 | tr -d '"')"
-old_sha="$(sed -n 's/^UNFLAB_SHA256=//p' "$RECIPE" | head -1 | tr -d '"')"
+[ -f "$RECIPE" ] || { echo "bump.sh: no such recipe: $RECIPE_DIR" >&2; exit 1; }
 
-[ -n "$old_version" ] || { echo "bump.sh: no UNFLAB_VERSION in $RECIPE" >&2; exit 1; }
-[ -n "$old_source" ]  || { echo "bump.sh: no UNFLAB_SOURCE in $RECIPE" >&2; exit 1; }
+old_version="$(sed -n "s/^${P}VERSION=//p" "$RECIPE" | head -1 | tr -d '"')"
+old_source="$(sed -n "s/^${P}SOURCE=//p" "$RECIPE" | head -1 | tr -d '"')"
+old_sha="$(sed -n "s/^${P}SHA256=//p" "$RECIPE" | head -1 | tr -d '"')"
+
+[ -n "$old_version" ] || { echo "bump.sh: no ${P}VERSION in $RECIPE" >&2; exit 1; }
+[ -n "$old_source" ]  || { echo "bump.sh: no ${P}SOURCE in $RECIPE" >&2; exit 1; }
+[ -n "$old_sha" ]     || { echo "bump.sh: no ${P}SHA256 in $RECIPE" >&2; exit 1; }
 
 if [ "$old_version" = "$NEW_VERSION" ]; then
   echo "bump.sh: $RECIPE_NAME is already $NEW_VERSION" >&2
   exit 1
 fi
+
+# A URL written in terms of its own version variable needs no rewrite:
+# only the version line changes, and the download URL is its expansion.
+ref1="\$${P}VERSION"
+ref2="\${${P}VERSION}"
+rewrite_source=1
+case "$old_source" in
+  *"$ref1"*|*"$ref2"*)
+    rewrite_source=0
+    old_source="${old_source//$ref2/$old_version}"
+    old_source="${old_source//$ref1/$old_version}"
+    ;;
+esac
+case "$old_source" in
+  *'$'*)
+    echo "bump.sh: ${P}SOURCE refers to a variable other than ${P}VERSION:" >&2
+    echo "  $old_source" >&2
+    exit 1
+    ;;
+esac
 
 # The URL embeds the version in forms that vary (1.8.1, v1.8.1,
 # jq-1.8.1), so substitute the old version string wherever it appears
@@ -70,7 +108,9 @@ echo "    sha256 $new_sha"
 
 # The hash above was computed from a tarball this script just
 # downloaded, so on its own it attests to nothing.
-attest_spec="$(sed -n "s/^UNFLAB_ATTEST=//p" "$RECIPE" | head -1 | tr -d "\"'")"
+# A part's evidence is its own UNFLAB_<PART>_ATTEST: the recipe's
+# UNFLAB_ATTEST describes a different upstream.
+attest_spec="$(sed -n "s/^${P}ATTEST=//p" "$RECIPE" | head -1 | tr -d "\"'")"
 if [ -n "$attest_spec" ]; then
   # shellcheck source=lib/attest.sh
   source "$SCRIPT_DIR/lib/attest.sh"
@@ -88,20 +128,22 @@ if [ -n "$attest_spec" ]; then
 fi
 
 # Line-anchored so only the declarations change, never prose.
-python3 - "$RECIPE" "$NEW_VERSION" "$new_source" "$new_sha" <<'PY'
+python3 - "$RECIPE" "$P" "$NEW_VERSION" "$new_source" "$new_sha" "$rewrite_source" <<'PY'
 import re, sys
-path, version, source, sha = sys.argv[1:5]
+path, p, version, source, sha, rewrite_source = sys.argv[1:7]
 s = open(path, encoding="utf-8").read()
 
-def one(pattern, repl, text, what):
-    text, n = re.subn(pattern, repl.replace("\\", "\\\\"), text, count=1, flags=re.M)
+def one(var, value, text):
+    text, n = re.subn(rf'^{var}=.*$', f'{var}={value}'.replace("\\", "\\\\"),
+                      text, count=1, flags=re.M)
     if n != 1:
-        sys.exit(f"bump.sh: expected exactly one {what} line, changed {n}")
+        sys.exit(f"bump.sh: expected exactly one {var} line, changed {n}")
     return text
 
-s = one(r'^UNFLAB_VERSION=.*$', f'UNFLAB_VERSION={version}', s, "UNFLAB_VERSION")
-s = one(r'^UNFLAB_SOURCE=.*$',  f'UNFLAB_SOURCE={source}',   s, "UNFLAB_SOURCE")
-s = one(r'^UNFLAB_SHA256=.*$',  f'UNFLAB_SHA256={sha}',      s, "UNFLAB_SHA256")
+s = one(f'{p}VERSION', version, s)
+if rewrite_source == "1":
+    s = one(f'{p}SOURCE', source, s)
+s = one(f'{p}SHA256', sha, s)
 open(path, "w", encoding="utf-8").write(s)
 PY
 
@@ -119,7 +161,7 @@ echo "    recipe updated"
 # Only the checksum is re-pinned here. The signature check needs macOS,
 # and build.sh makes it when the bump's pull request is built.
 FETCH_TSV="$(dirname "$RECIPE")/fetch.tsv"
-if [ -f "$FETCH_TSV" ]; then
+if [ -z "$PART" ] && [ -f "$FETCH_TSV" ]; then
   check="$(sed -n 's/^UNFLAB_CHECK=//p' "$RECIPE" | head -1 | tr -d '"')"
   page_re=""
   : > "$tmp/page"

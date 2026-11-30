@@ -310,6 +310,15 @@ often appears in a comment whose truth a global replace would quietly
 destroy. Read the diff and update the header comment and README
 yourself.
 
+A second upstream pinned inside a recipe — dutis in `utils/duti` — is
+watched when the recipe sets `UNFLAB_<PART>_CHECK` beside
+`UNFLAB_<PART>_VERSION`, `_SOURCE` and `_SHA256`. `check-updates.sh`
+reports it as `<recipe>/<part>`, and `bump.sh duti/dutis <version>`
+rewrites those variables the same way. Its attestation is
+`UNFLAB_<PART>_ATTEST`, never the recipe's own. A `_SOURCE` written in
+terms of its own `$UNFLAB_<PART>_VERSION` is left as it is. The bump
+workflow gives it the branch `bump/duti-dutis`.
+
 A hash computed from a download cannot attest to that download —
 `bump.sh` writes a candidate, not a fact. What makes it trustworthy is
 CI building and gating it, and a human reading the diff. Nothing here
