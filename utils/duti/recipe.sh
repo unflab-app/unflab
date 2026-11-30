@@ -50,9 +50,9 @@ UNFLAB_SRC_DIR="$BUILD_ROOT/duti-duti-$UNFLAB_VERSION"
 
 # The second source. UNFLAB_DUTIS_CHECK is what makes check-updates.sh
 # watch it: dutis releases often, where duti hasn't moved since 2018.
-UNFLAB_DUTIS_VERSION=2.24.0
+UNFLAB_DUTIS_VERSION=2.24.1
 UNFLAB_DUTIS_SOURCE="https://github.com/tsonglew/dutis/archive/refs/tags/v$UNFLAB_DUTIS_VERSION.tar.gz"
-UNFLAB_DUTIS_SHA256=5bb5cd810d984f396136aed4378b65b77d45fd752432f7f06935b376e6a3ea92
+UNFLAB_DUTIS_SHA256=ba41838dec2a41c654f594a9049829c8bd2af3f73ac160f6dae750b8dad08e6c
 UNFLAB_DUTIS_CHECK=github:tsonglew/dutis
 UNFLAB_DUTIS_DIR="$BUILD_ROOT/dutis-$UNFLAB_DUTIS_VERSION"
 

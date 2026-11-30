@@ -95,7 +95,7 @@ Homebrew's `/opt/homebrew/bin`.
 
 - duti: https://github.com/moretension/duti/, version 1.5.4, public
   domain (see `LICENSE`)
-- dutis: https://github.com/tsonglew/dutis, version 2.24.0, MIT (see
+- dutis: https://github.com/tsonglew/dutis, version 2.24.1, MIT (see
   `LICENSE-dutis`)
 
 duti is Andrew Mortensen's work, released into the public domain. dutis
