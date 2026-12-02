@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-updates.sh [recipe ...] -- report recipes whose upstream has
+# check-updates.sh [recipe[/part] ...] -- report recipes whose upstream has
 # moved on. Reports only; it never edits a recipe.
 #
 # Bumping a version means changing UNFLAB_SHA256 too, and that pin is
@@ -157,14 +157,23 @@ report() {
   fi
 }
 
-for r in "${recipes[@]}"; do
+for arg in "${recipes[@]}"; do
+  # <recipe>/<part> reports just that part, under the name it has in the
+  # full report.
+  r="${arg%%/*}"
+  only=""
+  [ "$r" = "$arg" ] || only="${arg#*/}"
+  found=0
+
   recipe="$ROOT_DIR/utils/$r/recipe.sh"
   [ -f "$recipe" ] || continue
   grep -q '^UNFLAB_SOURCE=local$' "$recipe" && continue
 
-  report "$r" \
-    "$(sed -n 's/^UNFLAB_VERSION=//p' "$recipe" | head -1 | tr -d '"')" \
-    "$(sed -n 's/^UNFLAB_CHECK=//p' "$recipe" | head -1 | tr -d '"')"
+  if [ -z "$only" ]; then
+    report "$r" \
+      "$(sed -n 's/^UNFLAB_VERSION=//p' "$recipe" | head -1 | tr -d '"')" \
+      "$(sed -n 's/^UNFLAB_CHECK=//p' "$recipe" | head -1 | tr -d '"')"
+  fi
 
   # A second upstream pinned in the same recipe -- dutis inside duti --
   # is watched when the recipe gives it a UNFLAB_<PART>_CHECK beside its
@@ -173,10 +182,17 @@ for r in "${recipes[@]}"; do
   # decides they should be watched.
   for part in $(sed -n 's/^UNFLAB_\([A-Z0-9]*\)_CHECK=.*/\1/p' "$recipe"); do
     lower="$(printf '%s' "$part" | tr 'A-Z' 'a-z')"
+    [ -z "$only" ] || [ "$only" = "$lower" ] || continue
+    found=1
     report "$r/$lower" \
       "$(sed -n "s/^UNFLAB_${part}_VERSION=//p" "$recipe" | head -1 | tr -d '"')" \
       "$(sed -n "s/^UNFLAB_${part}_CHECK=//p" "$recipe" | head -1 | tr -d '"')"
   done
+
+  if [ -n "$only" ] && [ "$found" -eq 0 ]; then
+    echo "check-updates.sh: $r has no watched part: $only" >&2
+    failed=$((failed + 1))
+  fi
 done
 
 echo
