@@ -59,7 +59,7 @@ Upstream also publishes prebuilt macOS binaries; this package exists so
 ## Upstream
 
 - Source: https://github.com/charmbracelet/glow
-- Version: 3.0.0
+- Version: 3.1.0
 - Licence: MIT (see `LICENSE`)
 
 `glow` is Charm's work. unflab only compiles and packages it.
