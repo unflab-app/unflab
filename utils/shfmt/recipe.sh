@@ -14,13 +14,13 @@
 # second stage function.
 
 UNFLAB_NAME=shfmt
-UNFLAB_VERSION=3.14.1
+UNFLAB_VERSION=3.15.0
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://github.com/mvdan/sh
 UNFLAB_LICENSE=BSD-3-Clause
-UNFLAB_SOURCE=https://github.com/mvdan/sh/archive/refs/tags/v3.14.1.tar.gz
+UNFLAB_SOURCE=https://github.com/mvdan/sh/archive/refs/tags/v3.15.0.tar.gz
 UNFLAB_CHECK=github:mvdan/sh
-UNFLAB_SHA256=ec4bdb88ab6c95686be3a4eeb4ad77d2b49d33d2ed7b0a65035cd52d2d87c443
+UNFLAB_SHA256=ca93e26f8270722b2185245238e32a83a605334f51f3f76384d7e3cb19410f35
 UNFLAB_ATTEST='none:GitHub auto-generated tag archive; upstream publishes no checksum for it'
 UNFLAB_TOOLCHAIN="go"
 UNFLAB_CLASS=3
