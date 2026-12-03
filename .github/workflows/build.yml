@@ -134,7 +134,7 @@ jobs:
       # action, so this workflow and release.yml cannot drift apart.
       - uses: ./.github/actions/build-recipe
         with:
-          recipe: ${{ matrix.recipe }}
+          recipes: ${{ matrix.recipe }}
           arch: ${{ matrix.target.arch }}
 
       # The gate again, against what will actually ship: packaging is
