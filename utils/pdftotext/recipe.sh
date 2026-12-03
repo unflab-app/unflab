@@ -15,13 +15,13 @@
 # already ships.
 
 UNFLAB_NAME=pdftotext
-UNFLAB_VERSION=26.11.0
+UNFLAB_VERSION=26.12.0
 UNFLAB_VERSION_FLAG="-v pdfdetach=--version pdfseparate=--version pdfunite=--version"
 UNFLAB_HOMEPAGE=https://poppler.freedesktop.org/
 UNFLAB_LICENSE=GPL-2.0-or-later
-UNFLAB_SOURCE=https://poppler.freedesktop.org/poppler-26.11.0.tar.xz
+UNFLAB_SOURCE=https://poppler.freedesktop.org/poppler-26.12.0.tar.xz
 UNFLAB_CHECK=html:https://poppler.freedesktop.org/:poppler
-UNFLAB_SHA256=41c32680160addf5a8dd7a830e4869c01e9f6bee1abb91e44fabd1ba9d7828fb
+UNFLAB_SHA256=1c15f3b4ce790e30bc3c4d32d98efb068a4d48701820ea377d257ced083be024
 UNFLAB_ATTEST='none:upstream publishes no signature or checksum alongside the tarball'
 UNFLAB_TOOLCHAIN="c c++ cmake make pkg-config"
 
