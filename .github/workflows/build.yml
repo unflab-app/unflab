@@ -164,13 +164,24 @@ jobs:
   # doesn't need updating every time a recipe is added.
   all:
     name: All recipes built
-    needs: build
+    needs: [recipes, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          if [ "${{ contains(needs.build.result, 'failure') || contains(needs.build.result, 'cancelled') }}" = "true" ]; then
-            echo "One or more recipes failed."
+      # Pass only on what is known to be good, never on the absence of
+      # a failure: a job GitHub never found a runner for ends in neither
+      # 'failure' nor 'cancelled'. 'skipped' is an empty matrix, which
+      # is only trustworthy if the job that decided it succeeded.
+      - env:
+          RECIPES: ${{ needs.recipes.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          if [ "$RECIPES" != success ]; then
+            echo "Listing recipes was '$RECIPES', so nothing is known to be built."
             exit 1
           fi
-          echo "All recipes built and passed the litmus test."
+          case "$BUILD" in
+            success) echo "All recipes built and passed the litmus test." ;;
+            skipped) echo "No recipe affected -- nothing to build." ;;
+            *) echo "Recipe builds were '$BUILD', not success."; exit 1 ;;
+          esac
