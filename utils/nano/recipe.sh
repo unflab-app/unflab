@@ -35,23 +35,18 @@ UNFLAB_VERSION=9.3
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://www.nano-editor.org/
 UNFLAB_LICENSE=GPL-3.0-or-later
-UNFLAB_SOURCE=https://www.nano-editor.org/dist/v9/nano-9.3.tar.xz
-# Checked against ftp.gnu.org rather than nano's own dist/ directory,
-# which is split by major version (dist/v9/). A v9 URL would report 9.2
-# as current forever once nano 10 shipped -- reporting "up to date"
-# rather than failing, which is the worst way to be wrong. The GNU
-# mirror is one flat directory covering every release.
+# From GNU rather than nano's own site: GNU carries the same tarball,
+# and build.sh falls back to GNU's mirrors when ftp.gnu.org is
+# unreachable, where nano's site has no fallback. GNU's directory is
+# also flat, where nano's is split by major version (dist/v9/), so a
+# bump across a major version needs no URL edit.
+UNFLAB_SOURCE=https://ftp.gnu.org/gnu/nano/nano-9.3.tar.xz
 UNFLAB_CHECK=gnu:nano
 UNFLAB_SHA256=a9affc52c9596ee0682bcdd4ceb3c0b235eb221d83d733dfd9b0dff45897cb0d
 UNFLAB_ATTEST=gnupg:https://ftp.gnu.org/gnu/gnu-keyring.gpg
 UNFLAB_TOOLCHAIN="c make pkg-config"
 UNFLAB_CLASS=1
 UNFLAB_PACKAGES=nano
-
-# Upstream signs with .asc rather than the .sig the attest helper
-# assumes. The signing key (168E6F4297BFD7A79AFD4496514BBE2EB8E1961F)
-# is in the GNU keyring, so the standard anchor verifies it.
-UNFLAB_SIG_URL="$UNFLAB_SOURCE.asc"
 
 # shellcheck source=../../scripts/lib/ncurses.sh
 source "$ROOT_DIR/scripts/lib/ncurses.sh"
