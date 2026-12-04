@@ -1,35 +1,41 @@
-name: Build a recipe
+name: Build recipes
 description: >
-  Set up the toolchains a recipe declares, build it, and package the
-  result. Shared by build.yml and release.yml so the two cannot drift.
+  Set up the toolchains the given recipes declare, build them one after
+  another, and package the results. Shared by build.yml and release.yml
+  so the two cannot drift.
 
 inputs:
-  recipe:
-    description: Recipe name, i.e. a directory under utils/.
+  recipes:
+    description: >
+      Space-separated recipe names, i.e. directories under utils/.
+      build.yml passes one per job; release.yml may pass every recipe
+      it rebuilds, so that a single macOS runner does all of them.
     required: true
   arch:
     description: Arch triple to package for, e.g. arm64-apple-darwin.
     required: true
-  skip:
-    description: >
-      When "true", set up toolchains but do not build or package. The
-      release workflow sets this once it has copied a previous
-      release's archives forward, which leaves dist/ already populated.
-    required: false
-    default: "false"
 
 runs:
   using: composite
   steps:
-    # Which toolchains this recipe needs, read from its own
-    # UNFLAB_TOOLCHAIN declaration, so adding a recipe never means
-    # editing a workflow. Toolchains not listed here (rust) are taken
-    # from the runner image as-is.
+    # Which toolchains these recipes need, read from their own
+    # UNFLAB_TOOLCHAIN declarations, so adding a recipe never means
+    # editing a workflow. A toolchain any one of them needs is set up
+    # for all. Toolchains not listed here (rust) are taken from the
+    # runner image as-is.
     - id: toolchains
       shell: bash
+      env:
+        RECIPES: ${{ inputs.recipes }}
       run: |
         set -euo pipefail
-        need() { grep -qh "^UNFLAB_TOOLCHAIN=.*\b$1\b" "utils/${{ inputs.recipe }}/recipe.sh" && echo true || echo false; }
+        need() {
+          local r
+          for r in $RECIPES; do
+            grep -qh "^UNFLAB_TOOLCHAIN=.*\b$1\b" "utils/$r/recipe.sh" && { echo true; return; }
+          done
+          echo false
+        }
         echo "go=$(need go)" >> "$GITHUB_OUTPUT"
         echo "cmake=$(need cmake)" >> "$GITHUB_OUTPUT"
         echo "autotools=$(need autotools)" >> "$GITHUB_OUTPUT"
@@ -100,16 +106,28 @@ runs:
     # downgrading. GH_TOKEN lets attest.sh fall back on the keyrings
     # artifact when an upstream's keyring is unreachable; the calling
     # workflow needs actions: read for it.
-    - if: inputs.skip != 'true'
-      name: Build
+    #
+    # With several recipes, a failure doesn't stop the rest: each is
+    # built in its own build/ and out/ directory, and the step fails at
+    # the end, naming every recipe that failed rather than only the
+    # first.
+    - name: Build
       shell: bash
       env:
         UNFLAB_ATTEST_CHECK: "1"
         UNFLAB_ATTEST_STRICT: "1"
         GH_TOKEN: ${{ github.token }}
-      run: scripts/build.sh '${{ inputs.recipe }}'
+        RECIPES: ${{ inputs.recipes }}
+      run: |
+        set -uo pipefail
+        failed=""
+        for r in $RECIPES; do
+          echo "::group::$r"
+          scripts/build.sh "$r" || failed="$failed $r"
+          echo "::endgroup::"
+        done
+        [ -z "$failed" ] || { echo "::error::failed to build:$failed"; exit 1; }
 
-    - if: inputs.skip != 'true'
-      name: Package
+    - name: Package
       shell: bash
       run: scripts/package.sh '${{ inputs.arch }}'

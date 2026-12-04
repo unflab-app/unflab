@@ -6,6 +6,12 @@ name: Release
 #
 # The release job only runs if every recipe succeeded, so a partial
 # release can't be published.
+#
+# Only the recipes whose build key changed are built on macOS; the plan
+# job copies the rest forward from the previous release. By default all
+# of that runs on one macOS runner (runners: one), since a release is
+# never urgent and GitHub finding one runner is likelier than finding
+# several. runners: per-recipe gives each rebuilt recipe its own.
 
 on:
   push:
@@ -24,6 +30,11 @@ on:
         description: "Say what would be tagged, and stop"
         type: boolean
         default: false
+      runners:
+        description: "one: every rebuilt recipe on a single macOS runner; per-recipe: a runner each"
+        type: choice
+        options: [one, per-recipe]
+        default: one
 
 permissions:
   contents: write
@@ -150,8 +161,17 @@ jobs:
           git push origin "$next"
           echo "tag=$next" >> "$GITHUB_OUTPUT"
 
-  recipes:
-    name: List recipes
+  # Decide, on Linux, which recipes this release actually rebuilds. A
+  # recipe whose build key matches the previous release's has its
+  # archives copied forward here, so it needs no macOS runner at all.
+  #
+  # This used to happen inside one macOS job per recipe, so a release
+  # that rebuilt two recipes still queued for fifty runners, and any one
+  # of them going unassigned held up the whole release. Nothing in the
+  # decision needs macOS: the key hashes repo files and the runner
+  # *label*, and the archives are a `gh release download`.
+  plan:
+    name: Plan the release
     needs: tag
     # A skipped tag job (a tag push) must not skip everything after it,
     # hence the explicit condition here and on each job below. A dry run
@@ -159,128 +179,157 @@ jobs:
     if: ${{ !failure() && !cancelled() && (github.event_name != 'workflow_dispatch' || needs.tag.outputs.tag != '') }}
     runs-on: ubuntu-latest
     outputs:
-      matrix: ${{ steps.list.outputs.matrix }}
       ref: ${{ steps.ref.outputs.ref }}
+      batches: ${{ steps.plan.outputs.batches }}
     steps:
       - id: ref
         run: echo "ref=${{ needs.tag.outputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
           ref: ${{ steps.ref.outputs.ref }}
-      - id: list
+
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # A tag push has no inputs; one runner is the default there too.
+          RUNNERS: ${{ inputs.runners || 'one' }}
+          # The label the build jobs run on. It goes into every key, so
+          # the plan and the build jobs must agree on it.
+          RUNNER: macos-latest
+          ARCH: arm64-apple-darwin
         run: |
           set -euo pipefail
-          names=$(scripts/resolve.sh list-recipes)
-          json=$(printf '%s\n' $names | jq -R . | jq -sc .)
-          echo "matrix=$json" >> "$GITHUB_OUTPUT"
-          echo "Recipes: $names"
+          platform="macos-${ARCH%%-*}"
+          mkdir -p dist prev
+
+          # The previous release maps recipe -> key in BUILD-KEYS.txt,
+          # and its index.txt says which archives each recipe made.
+          prev=$(gh release list --repo "$GITHUB_REPOSITORY" \
+                   --limit 1 --json tagName -q '.[0].tagName' || true)
+          if [ -n "$prev" ]; then
+            gh release download "$prev" --repo "$GITHUB_REPOSITORY" \
+              --pattern BUILD-KEYS.txt --pattern index.txt --dir prev \
+              2>/dev/null || echo "$prev has no BUILD-KEYS.txt -- building everything"
+          fi
+          touch prev/BUILD-KEYS.txt prev/index.txt
+
+          build=""
+          reused=""
+          for r in $(scripts/resolve.sh list-recipes); do
+            key=$(scripts/build-key.sh "$r" "$RUNNER")
+            if ! grep -qxF "$r $key" prev/BUILD-KEYS.txt; then
+              echo "$r: key $key changed since ${prev:-(none)} -- building"
+              build="$build $r"; continue
+            fi
+
+            # Copy forward every archive the recipe made. Older indexes
+            # have three columns; an empty package column means the row
+            # is the package itself. Rows naming another package are
+            # alternative names, with no archive of their own. Anything
+            # missing means building it after all.
+            n=0; ok=1
+            while IFS=$'\t' read -r name recipe version kind package _; do
+              [ "$recipe" = "$r" ] || continue
+              [ "${package:-$name}" = "$name" ] || continue
+              asset="$name-$version.$platform.tgz"
+              gh release download "$prev" --repo "$GITHUB_REPOSITORY" \
+                --pattern "$asset" --dir dist || { ok=0; break; }
+              n=$((n + 1))
+            done < prev/index.txt
+            if [ "$ok" -eq 0 ] || [ "$n" -eq 0 ]; then
+              echo "$r: archives missing from $prev -- building"
+              build="$build $r"; continue
+            fi
+
+            echo "$r $key" > "dist/.key-$r"
+            reused="$reused $r"
+            echo "$r: reusing $n archive(s) from $prev"
+          done
+
+          # Each batch is one macOS job: the recipes it builds, and
+          # whether it also litmus-tests the archives copied forward.
+          # 'one' puts everything on a single runner, which is slower
+          # but needs GitHub to find only one; 'per-recipe' is the old
+          # one-runner-per-recipe shape, plus one job for the reused
+          # archives.
+          batches=$(jq -cn --arg mode "$RUNNERS" --arg build "$build" \
+                      --arg reused "$reused" '
+            ($build | split(" ") | map(select(. != ""))) as $b
+            | ($reused | test("[^ ]")) as $r
+            | if $mode == "per-recipe" then
+                [ $b[] | {name: ., recipes: ., reused: false} ]
+                + (if $r then [{name: "reused", recipes: "", reused: true}] else [] end)
+              else
+                [ {name: "all", recipes: ($b | join(" ")), reused: $r} ]
+              end')
+          echo "batches=$batches" >> "$GITHUB_OUTPUT"
+          echo "reused=${reused# }" >> "$GITHUB_OUTPUT"
+          echo "Building:${build:- nothing}"
+          echo "Reusing:${reused:- nothing}"
+          echo "Batches ($RUNNERS): $batches"
+
+      - if: steps.plan.outputs.reused != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-reused
+          path: |
+            dist/*.tgz
+            dist/.key-*
+          if-no-files-found: error
+          include-hidden-files: true
 
   build:
-    name: ${{ matrix.recipe }} (${{ matrix.target.arch }})
-    needs: recipes
-    if: ${{ !failure() && !cancelled() && needs.recipes.result == 'success' }}
+    name: ${{ matrix.batch.name }} (arm64-apple-darwin)
+    needs: plan
+    if: ${{ !failure() && !cancelled() && needs.plan.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        recipe: ${{ fromJSON(needs.recipes.outputs.matrix) }}
-        # Intel is disabled for now; uncomment to build x86_64 again.
-        target:
-          - runner: macos-latest
-            arch: arm64-apple-darwin
-          # - runner: macos-15-intel
-          #   arch: x86_64-apple-darwin
-    runs-on: ${{ matrix.target.runner }}
+        batch: ${{ fromJSON(needs.plan.outputs.batches) }}
+        # Intel is disabled for now; to build x86_64 again, the plan job
+        # would need a batch per target as well.
+    runs-on: macos-latest
+    env:
+      ARCH: arm64-apple-darwin
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.recipes.outputs.ref }}
+          ref: ${{ needs.plan.outputs.ref }}
 
-      # Skip the compile when nothing that determines the artefact has
-      # changed. The key covers the recipe directory, the shared build
-      # and packaging scripts, any helper the recipe sources, and the
-      # runner image; build-key.sh documents why each matters.
-      #
-      # A release rebuilds every recipe, so shipping four new packages
-      # was costing a full coreutils build (6m) for no change. If the
-      # previous release published the same key, its archives are still
-      # correct and get copied forward instead.
-      - id: key
-        run: |
-          set -euo pipefail
-          key="$(scripts/build-key.sh '${{ matrix.recipe }}' \
-                   '${{ matrix.target.runner }}')"
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-          echo "${{ matrix.recipe }} key: $key"
-
-      - id: cached
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          echo "hit=false" >> "$GITHUB_OUTPUT"
-
-          # BUILD-KEYS.txt from the previous release maps recipe -> key.
-          prev=$(gh release list --repo "$GITHUB_REPOSITORY" \
-                   --limit 1 --json tagName -q '.[0].tagName' || true)
-          [ -n "$prev" ] || { echo "no previous release"; exit 0; }
-
-          gh release download "$prev" --repo "$GITHUB_REPOSITORY" \
-            --pattern BUILD-KEYS.txt --dir prev 2>/dev/null || {
-              echo "$prev has no BUILD-KEYS.txt -- building"; exit 0; }
-
-          want='${{ matrix.recipe }} ${{ steps.key.outputs.key }}'
-          grep -qxF "$want" prev/BUILD-KEYS.txt || {
-            echo "key changed since $prev -- building"; exit 0; }
-
-          # The key matches, so reuse that release's archives for this
-          # recipe. --pattern is a glob over asset names; a recipe's
-          # packages are all named unflab-<pkg>-... so they have to be
-          # selected via the index rather than one glob.
-          mkdir -p dist
-          gh release download "$prev" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'index.txt' --dir prev
-          arch='${{ matrix.target.arch }}'
-          platform="macos-${arch%%-*}"
-          n=0
-          # Older indexes have three columns; an empty package column
-          # means the row is the package itself. Rows naming another
-          # package are alternative names, with no archive of their own.
-          while IFS=$'\t' read -r name recipe version kind package _; do
-            [ "$recipe" = '${{ matrix.recipe }}' ] || continue
-            [ "${package:-$name}" = "$name" ] || continue
-            asset="$name-$version.$platform.tgz"
-            gh release download "$prev" --repo "$GITHUB_REPOSITORY" \
-              --pattern "$asset" --dir dist || {
-                echo "$asset missing from $prev -- building instead"
-                rm -rf dist; exit 0; }
-            n=$((n + 1))
-          done < prev/index.txt
-
-          [ "$n" -gt 0 ] || { echo "nothing reused -- building"; exit 0; }
-          echo "hit=true" >> "$GITHUB_OUTPUT"
-          echo "reused $n archive(s) from $prev"
+      - if: matrix.batch.reused
+        uses: actions/download-artifact@v8
+        with:
+          name: dist-reused
+          path: dist
 
       # Toolchain setup, build and package all live in the composite
-      # action, so this workflow and build.yml cannot drift apart. On a
-      # cache hit the toolchains are still set up but nothing is built:
-      # dist/ already holds the previous release's archives.
-      - uses: ./.github/actions/build-recipe
+      # action, so this workflow and build.yml cannot drift apart.
+      - if: matrix.batch.recipes != ''
+        uses: ./.github/actions/build-recipe
         with:
-          recipe: ${{ matrix.recipe }}
-          arch: ${{ matrix.target.arch }}
-          skip: ${{ steps.cached.outputs.hit == 'true' }}
+          recipes: ${{ matrix.batch.recipes }}
+          arch: arm64-apple-darwin
 
-      # The litmus test runs either way: a reused archive still has to
+      # The litmus test runs on reused archives too: they still have to
       # install and run on this runner. It is the acceptance test for
       # what ships, not for what was compiled.
-      - run: scripts/litmus-test.sh ${{ matrix.target.arch }}
+      - run: scripts/litmus-test.sh "$ARCH"
 
-      - name: Record the build key
-        run: echo '${{ matrix.recipe }} ${{ steps.key.outputs.key }}' > "dist/.key-${{ matrix.recipe }}"
+      - name: Record the build keys
+        env:
+          RECIPES: ${{ matrix.batch.recipes }}
+        run: |
+          set -euo pipefail
+          for r in $RECIPES; do
+            echo "$r $(scripts/build-key.sh "$r" macos-latest)" > "dist/.key-$r"
+          done
 
+      # A batch's artefact may hold reused archives as well as built
+      # ones; the release job merges them, and identical names are
+      # identical bytes.
       - uses: actions/upload-artifact@v7
         with:
-          name: dist-${{ matrix.recipe }}-${{ matrix.target.arch }}
+          name: dist-${{ matrix.batch.name }}-arm64-apple-darwin
           path: |
             dist/*.tgz
             dist/.key-*
@@ -288,13 +337,13 @@ jobs:
           include-hidden-files: true
 
   release:
-    needs: [recipes, build]
-    if: ${{ !failure() && !cancelled() && needs.build.result == 'success' }}
+    needs: [plan, build]
+    if: ${{ !failure() && !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.recipes.outputs.ref }}
+          ref: ${{ needs.plan.outputs.ref }}
       - uses: actions/download-artifact@v8
         with:
           pattern: dist-*
@@ -357,7 +406,7 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ needs.recipes.outputs.ref }}
+          tag_name: ${{ needs.plan.outputs.ref }}
           files: |
             dist/*.tgz
             dist/SHA256SUMS-*.txt
