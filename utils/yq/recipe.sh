@@ -11,13 +11,13 @@
 # `xq`) is not shipped; utils/NOT-SHIPPED.md records why.
 
 UNFLAB_NAME=yq
-UNFLAB_VERSION=4.54.3
+UNFLAB_VERSION=4.55.1
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://mikefarah.gitbook.io/yq/
 UNFLAB_LICENSE=MIT
-UNFLAB_SOURCE=https://github.com/mikefarah/yq/archive/refs/tags/v4.54.3.tar.gz
+UNFLAB_SOURCE=https://github.com/mikefarah/yq/archive/refs/tags/v4.55.1.tar.gz
 UNFLAB_CHECK=github:mikefarah/yq
-UNFLAB_SHA256=93143d49b2a3bd6cb723477f585366b29f70c636af4653191d61b49b0c47de7f
+UNFLAB_SHA256=5b1d6a76c9e2f86dc7b8440605de6416701fcfcd0749ddf98aef5dbd9dd16678
 UNFLAB_ATTEST='none:GitHub auto-generated tag archive; upstream checksums cover its release binaries, not this'
 UNFLAB_TOOLCHAIN="go pandoc"
 UNFLAB_CLASS=3
