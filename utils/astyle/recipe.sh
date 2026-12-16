@@ -27,13 +27,13 @@
 # It links only libc++ and libSystem, both in /usr/lib.
 
 UNFLAB_NAME=astyle
-UNFLAB_VERSION=3.6.29
+UNFLAB_VERSION=3.6.30
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://astyle.sourceforge.net/
 UNFLAB_LICENSE=MIT
-UNFLAB_SOURCE=https://downloads.sourceforge.net/project/astyle/astyle/astyle%203.6/astyle-3.6.29.tar.bz2
+UNFLAB_SOURCE=https://downloads.sourceforge.net/project/astyle/astyle/astyle%203.6/astyle-3.6.30.tar.bz2
 UNFLAB_CHECK=html:https://sourceforge.net/projects/astyle/rss?path=/astyle:astyle
-UNFLAB_SHA256=7330b1277aaf46cafe0df7d3bf06c2a5a93adcae9db4dc3f97c9c0c9751930ae
+UNFLAB_SHA256=0036c79b9ec127c2650a445d67e348eb37e4e2cc29a1f0daac6ec2cb7b1dc793
 # SourceForge's RSS feed carries an MD5 per file, which is neither a
 # signature nor a strong hash, and comes from the same host that served
 # the tarball -- so it attests to nothing this recipe's own SHA-256
