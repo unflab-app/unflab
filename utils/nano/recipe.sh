@@ -31,7 +31,7 @@
 # that involves on macOS.
 
 UNFLAB_NAME=nano
-UNFLAB_VERSION=9.3
+UNFLAB_VERSION=9.4
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://www.nano-editor.org/
 UNFLAB_LICENSE=GPL-3.0-or-later
@@ -40,9 +40,9 @@ UNFLAB_LICENSE=GPL-3.0-or-later
 # unreachable, where nano's site has no fallback. GNU's directory is
 # also flat, where nano's is split by major version (dist/v9/), so a
 # bump across a major version needs no URL edit.
-UNFLAB_SOURCE=https://ftp.gnu.org/gnu/nano/nano-9.3.tar.xz
+UNFLAB_SOURCE=https://ftp.gnu.org/gnu/nano/nano-9.4.tar.xz
 UNFLAB_CHECK=gnu:nano
-UNFLAB_SHA256=a9affc52c9596ee0682bcdd4ceb3c0b235eb221d83d733dfd9b0dff45897cb0d
+UNFLAB_SHA256=f3b688f50d7458cd6cfcea1200a8dad7405fe92da7036200eb7ecf42480c99be
 UNFLAB_ATTEST=gnupg:https://ftp.gnu.org/gnu/gnu-keyring.gpg
 UNFLAB_TOOLCHAIN="c make pkg-config"
 UNFLAB_CLASS=1
