@@ -20,13 +20,13 @@
 # one, which is what clang-sys finds.
 
 UNFLAB_NAME=shpool
-UNFLAB_VERSION=0.11.7
+UNFLAB_VERSION=0.11.8
 UNFLAB_VERSION_FLAG=version
 UNFLAB_HOMEPAGE=https://github.com/shell-pool/shpool
 UNFLAB_LICENSE=Apache-2.0
-UNFLAB_SOURCE=https://github.com/shell-pool/shpool/archive/refs/tags/v0.11.7.tar.gz
+UNFLAB_SOURCE=https://github.com/shell-pool/shpool/archive/refs/tags/v0.11.8.tar.gz
 UNFLAB_CHECK=github:shell-pool/shpool
-UNFLAB_SHA256=a521a6fc38434c6f881145b726ad4101e4bd1dc06f6f17260fdb881b52f172b6
+UNFLAB_SHA256=d73937c9ecd7c3e5f3d92317e686b90786ce615bb14582431438d27e6c2e5ef6
 UNFLAB_ATTEST='none:GitHub auto-generated tag archive; upstream publishes no checksum or signature'
 UNFLAB_TOOLCHAIN="rust cargo"
 UNFLAB_CLASS=3
