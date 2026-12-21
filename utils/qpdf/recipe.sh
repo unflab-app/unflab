@@ -14,13 +14,13 @@
 # already has.
 
 UNFLAB_NAME=qpdf
-UNFLAB_VERSION=12.4.3
+UNFLAB_VERSION=12.4.4
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://qpdf.sourceforge.io/
 UNFLAB_LICENSE=Apache-2.0
-UNFLAB_SOURCE=https://github.com/qpdf/qpdf/releases/download/v12.4.3/qpdf-12.4.3.tar.gz
+UNFLAB_SOURCE=https://github.com/qpdf/qpdf/releases/download/v12.4.4/qpdf-12.4.4.tar.gz
 UNFLAB_CHECK=github:qpdf/qpdf
-UNFLAB_SHA256=c65364f01a47bdbbe3347288fcb47974138192b780827ef815fc677429733563
+UNFLAB_SHA256=a01a144904e591f075ffb9e9e559efb52996279badd88ac46d662d3bbc5e36ef
 UNFLAB_ATTEST='sha256:https://github.com/qpdf/qpdf/releases/download/v$V/qpdf-$V.sha256'
 UNFLAB_TOOLCHAIN="c c++ cmake make"
 UNFLAB_CLASS=1
