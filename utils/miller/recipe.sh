@@ -6,13 +6,13 @@
 # should install the same way as everything else.
 
 UNFLAB_NAME=miller
-UNFLAB_VERSION=6.24.0
+UNFLAB_VERSION=6.25.0
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://miller.readthedocs.io/
 UNFLAB_LICENSE=BSD-2-Clause
-UNFLAB_SOURCE=https://github.com/johnkerl/miller/archive/refs/tags/v6.24.0.tar.gz
+UNFLAB_SOURCE=https://github.com/johnkerl/miller/archive/refs/tags/v6.25.0.tar.gz
 UNFLAB_CHECK=github:johnkerl/miller
-UNFLAB_SHA256=e9ace8bc040a8e560899867b2b7d18023e3281c9d442de6583a75130adbfd776
+UNFLAB_SHA256=e506c39a8c89cb3225893ece9b9e249fda1177299d06b9e09d2faa3ad60fc65c
 UNFLAB_ATTEST='none:upstream checksums cover release binaries, not the tag archive we build from'
 UNFLAB_TOOLCHAIN="go"
 UNFLAB_CLASS=3
