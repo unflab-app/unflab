@@ -14,13 +14,13 @@
 # program that pages output does, so the post-install notes say how.
 
 UNFLAB_NAME=moor
-UNFLAB_VERSION=2.19.9
+UNFLAB_VERSION=2.20.0
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://github.com/walles/moor
 UNFLAB_LICENSE=BSD-2-Clause
-UNFLAB_SOURCE=https://github.com/walles/moor/archive/refs/tags/v2.19.9.tar.gz
+UNFLAB_SOURCE=https://github.com/walles/moor/archive/refs/tags/v2.20.0.tar.gz
 UNFLAB_CHECK=github:walles/moor
-UNFLAB_SHA256=cfbb70c2ef5663d756663d1d104af0b31f928778a2f0c0c3e4d2620cc9f33119
+UNFLAB_SHA256=7d15978d4502d3e86b7ccd0da05ee45c77af9d9f7352515341ceeb22d4177443
 UNFLAB_ATTEST='none:GitHub auto-generated tag archive; upstream publishes no checksum for it'
 UNFLAB_TOOLCHAIN="go"
 UNFLAB_CLASS=3
