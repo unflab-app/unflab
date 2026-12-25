@@ -23,13 +23,13 @@
 # (.nu) integration, for a shell nothing else here supports.
 
 UNFLAB_NAME=fzf
-UNFLAB_VERSION=0.75.0
+UNFLAB_VERSION=0.76.0
 UNFLAB_VERSION_FLAG="--version fzf-preview.sh=-"
 UNFLAB_HOMEPAGE=https://junegunn.github.io/fzf/
 UNFLAB_LICENSE=MIT
-UNFLAB_SOURCE=https://github.com/junegunn/fzf/archive/refs/tags/v0.75.0.tar.gz
+UNFLAB_SOURCE=https://github.com/junegunn/fzf/archive/refs/tags/v0.76.0.tar.gz
 UNFLAB_CHECK=github:junegunn/fzf
-UNFLAB_SHA256=165f6e0c1b9ba082346233681e3f1d1374e37f9fd3c1d7b6dfe09659ab893faa
+UNFLAB_SHA256=9e2d0314b6c580c56a64c23cafa652a61df43ca6682b8dcdc8f03187f452a811
 UNFLAB_ATTEST='none:GitHub auto-generated tag archive; upstream publishes no checksum for it'
 UNFLAB_TOOLCHAIN="go"
 UNFLAB_CLASS=3
