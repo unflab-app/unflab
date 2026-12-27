@@ -1,0 +1,8 @@
+{
+  "name": "unflab-worker-pool",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@actions/artifact": "6.3.1"
+  }
+}

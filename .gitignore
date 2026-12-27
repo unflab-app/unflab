@@ -16,3 +16,6 @@
 
 # Downloaded release archives (scripts/fetch-releases.sh)
 /cache/
+
+# The worker pool action installs these in CI
+node_modules/
