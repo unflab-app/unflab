@@ -88,7 +88,8 @@ for f in "$@"; do
     # templates/get.sh is the site's bootstrap: served from the site,
     # never staged into a package. The docs generator, prereqs, bump,
     # check-updates, releng and release-plan likewise touch no artefact --
-    # verified with build-key.sh, which does not hash any of them.
+    # verified with build-key.sh, which does not hash any of them. The
+    # worker pool builds separately from the workflow this decides for.
     docs/*|\
     site-extra/*|\
     scripts/generate-docs.py|\
@@ -109,6 +110,10 @@ for f in "$@"; do
     .github/workflows/bump.yml|\
     .github/workflows/check-updates.yml|\
     .github/workflows/remind.yml|\
+    .github/workflows/pool.yml|\
+    .github/actions/worker-pool/*|\
+    scripts/pool-plan.sh|\
+    scripts/pool-build.sh|\
     .github/workflows/release.yml)
       : ;;
 

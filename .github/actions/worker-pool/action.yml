@@ -1,0 +1,17 @@
+name: Worker pool
+description: >
+  Build recipes one after another, sharing the list with the other
+  workers in this run, until none is left. See pool.mjs. Needs `npm ci`
+  run in this directory first, and the calling job named "Worker <n>".
+
+inputs:
+  work: { description: 'JSON list of {"recipe", "key"}.', required: true }
+  arch: { description: "Arch triple, e.g. arm64-apple-darwin.", required: true }
+  worker: { description: "This worker's number, from 1.", required: true }
+  command: { description: "Run as <command> <recipe> <arch>; leaves archives in dist/.", required: true }
+  token: { description: "For listing this run's jobs; actions: read is enough.", required: true }
+  minutes: { description: "Take nothing new after this long.", default: "270" }
+
+runs:
+  using: node24
+  main: index.mjs

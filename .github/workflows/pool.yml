@@ -1,0 +1,148 @@
+name: Worker pool
+
+# Builds every recipe that has no archive for its current build key,
+# with however many macOS runners GitHub finds.
+#
+# One worker is requested per recipe, up to MAX_WORKERS. Each builds one,
+# files the archives, and takes another nobody has started, so one worker
+# is enough to finish the round and each extra one only makes it quicker.
+# A round that ends early loses nothing: what was filed stays filed, and
+# the next round builds the rest.
+#
+# So whether a worker job got a runner decides nothing here. The Filed
+# job is the verdict: is there an archive for everything that was wanted?
+#
+# GitHub marks the run failed if any worker never got a runner, even when
+# Filed passes. Go by Filed, not by the run.
+#
+# Run by hand. Nothing uses what it files yet: build.yml and release.yml
+# still do their own builds.
+
+on:
+  workflow_dispatch:
+    inputs:
+      recipes:
+        description: "Recipes to build, space-separated (blank = all changed since the last release)"
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+# Claims only work within a run, so rounds never overlap.
+concurrency:
+  group: worker-pool
+  cancel-in-progress: false
+
+env:
+  ARCH: arm64-apple-darwin
+  # GitHub Free runs five macOS jobs at once; more would only queue.
+  MAX_WORKERS: 5
+  RECIPES: ${{ inputs.recipes }}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      work: ${{ steps.plan.outputs.work }}
+      workers: ${{ steps.plan.outputs.workers }}
+      toolchains: ${{ steps.plan.outputs.toolchains }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --test .github/actions/worker-pool/*.test.mjs
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          work=$(scripts/pool-plan.sh "$ARCH" $RECIPES)
+          workers=$(jq -c --argjson max "$MAX_WORKERS" \
+            '[range(1; ([length, $max] | min) + 1)]' <<< "$work")
+          # Any worker may end up building any recipe, so each needs the
+          # toolchains of all of them.
+          toolchains=$(for r in $(jq -r '.[].recipe' <<< "$work"); do
+                         sed -n 's/^UNFLAB_TOOLCHAIN=//p' "utils/$r/recipe.sh"
+                       done | tr -d "\"'" | tr ' ' '\n' | sort -u | tr '\n' ' ')
+          {
+            echo "work=$work"
+            echo "workers=$workers"
+            echo "toolchains= $toolchains "
+          } | tee -a "$GITHUB_OUTPUT"
+
+  worker:
+    name: Worker ${{ matrix.worker }}
+    needs: plan
+    if: needs.plan.outputs.work != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: ${{ fromJSON(needs.plan.outputs.workers) }}
+    runs-on: macos-latest
+    # GitHub's own limit is six hours; workers take nothing new after 4.5.
+    timeout-minutes: 350
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .github/actions/worker-pool
+
+      # The toolchain steps are build-recipe's, and the reasons for each
+      # are there. Copied until build.yml and release.yml use the
+      # pool, since changing that action rebuilds every recipe.
+      - if: contains(needs.plan.outputs.toolchains, ' go ')
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - if: contains(needs.plan.outputs.toolchains, ' cmake ')
+        uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: "3.31.6"
+      - if: contains(needs.plan.outputs.toolchains, ' autotools ')
+        run: brew list autoconf >/dev/null 2>&1 || brew install autoconf
+      - if: contains(needs.plan.outputs.toolchains, ' pandoc ')
+        run: |
+          set -euo pipefail
+          v=3.11
+          z="$RUNNER_TEMP/pandoc.zip"
+          curl -fsSL --retry 2 -o "$z" "https://github.com/jgm/pandoc/releases/download/$v/pandoc-$v-arm64-macOS.zip"
+          echo "15806bedf9517bfead72e88fe6a6696635c3691efbb6e152173440e9c5bb50b4  $z" | shasum -a 256 -c -
+          unzip -q -o "$z" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/pandoc-$v-arm64/bin" >> "$GITHUB_PATH"
+
+      - uses: ./.github/actions/worker-pool
+        env:
+          UNFLAB_ATTEST_CHECK: "1"
+          UNFLAB_ATTEST_STRICT: "1"
+          GH_TOKEN: ${{ github.token }}
+        with:
+          work: ${{ needs.plan.outputs.work }}
+          arch: ${{ env.ARCH }}
+          worker: ${{ matrix.worker }}
+          command: scripts/pool-build.sh
+          token: ${{ github.token }}
+
+  filed:
+    name: Filed
+    needs: [plan, worker]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.work != '[]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          WORK: ${{ needs.plan.outputs.work }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2046
+          left=$(scripts/pool-plan.sh "$ARCH" $(jq -r '.[].recipe' <<< "$WORK"))
+          if [ "$left" = '[]' ]; then
+            echo "Everything wanted is filed." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No archive yet: $(jq -r 'map(.recipe) | join(" ")' <<< "$left")" |
+              tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

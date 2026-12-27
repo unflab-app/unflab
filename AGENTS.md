@@ -23,6 +23,8 @@ the gate is what proves none of it survived into the artefact.
     scripts/package.sh          staged tree -> dist/*.tgz
     scripts/litmus-test.sh      install into a throwaway HOME and use it
     scripts/build-key.sh        content hash deciding what gets rebuilt
+    scripts/pool-plan.sh        recipes with no archive for their key
+    scripts/pool-build.sh       one recipe, start to finish, for the pool
     scripts/templates/          install.sh and the curl|sh bootstrap
     docs/, docmd.config.json    GENERATED — never edit by hand
 
@@ -429,6 +431,24 @@ build together.
 `release.yml` has no concurrency group at all, so several releases in
 quick succession run concurrently and fight over a small macOS runner
 pool. Another reason for one Z.
+
+### The worker pool
+
+macOS runners are scarce, and GitHub cancels a job it finds none for
+after about 15 minutes. `.github/workflows/pool.yml` is a build that
+doesn't need all of them: up to five workers share one list, each taking
+the next recipe when it finishes one, so a single worker can do it all.
+
+    gh workflow run pool.yml                       # all changed since the release
+    gh workflow run pool.yml -f recipes="jq tree"  # just these
+
+Archives are filed as artefacts under the recipe's build key, and a
+recipe that has one isn't built again. The **Filed** job is the result;
+the run itself shows as failed whenever a worker went without a runner.
+`.github/actions/worker-pool/pool.mjs` explains how workers avoid
+building the same thing.
+
+It is run by hand, and nothing uses its archives yet.
 
 ### Cutting one
 
