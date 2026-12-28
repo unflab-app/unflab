@@ -1,0 +1,65 @@
+name: Tend builds
+
+# Re-runs the jobs GitHub found no macOS runner for, and sends a Pushover
+# message about anything a re-run won't fix. scripts/tend.mjs has the
+# rules; this only runs it, so another machine's cron could instead.
+
+on:
+  schedule:
+    # Off the hour, when everyone else's cron fires.
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show what it would do"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # To re-run jobs.
+  actions: write
+  # To read why a job was cancelled.
+  checks: read
+  pull-requests: read
+
+concurrency:
+  group: tend
+  cancel-in-progress: false
+
+env:
+  TEND_STATE: tend-sent.txt
+
+jobs:
+  tend:
+    name: Tend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --test scripts/tend.test.mjs
+
+      # Which messages have been sent. If it is ever lost, they are sent
+      # once more. A cache can't be changed, so each new list is a new
+      # one, and the newest is found by its prefix.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TEND_STATE }}
+          key: tend-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: tend-
+      - id: before
+        run: echo "hash=${{ hashFiles(env.TEND_STATE) }}" >> "$GITHUB_OUTPUT"
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PUSHOVER_USER: ${{ secrets.CI_REMINDER_PUSHOVER_USER_KEY }}
+          PUSHOVER_TOKEN: ${{ secrets.CI_REMINDER_PUSHOVER_API_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: scripts/tend.mjs $DRY_RUN | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - if: ${{ !cancelled() && hashFiles(env.TEND_STATE) != steps.before.outputs.hash }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TEND_STATE }}
+          key: tend-${{ github.run_id }}-${{ github.run_attempt }}
