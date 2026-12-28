@@ -7,13 +7,13 @@
 # and iconv, both of which macOS provides.
 
 UNFLAB_NAME=unshield
-UNFLAB_VERSION=1.6.2
+UNFLAB_VERSION=1.7.0
 UNFLAB_VERSION_FLAG=-V
 UNFLAB_HOMEPAGE=https://github.com/twogood/unshield
 UNFLAB_LICENSE=MIT
-UNFLAB_SOURCE=https://github.com/twogood/unshield/archive/refs/tags/1.6.2.tar.gz
+UNFLAB_SOURCE=https://github.com/twogood/unshield/archive/refs/tags/1.7.0.tar.gz
 UNFLAB_CHECK=github-tags:twogood/unshield
-UNFLAB_SHA256=a937ef596ad94d16e7ed2c8553ad7be305798dcdcfd65ae60210b1e54ab51a2f
+UNFLAB_SHA256=50add1dd2a8889ff14fd56c2669e3ae3c7e51a10be64dfd086f375eae20600d2
 UNFLAB_ATTEST='none:GitHub auto-generated tag archive; upstream publishes no checksum'
 UNFLAB_TOOLCHAIN="c cmake make"
 UNFLAB_CLASS=1
