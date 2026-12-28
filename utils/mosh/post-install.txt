@@ -1,0 +1,11 @@
+To connect *to* this Mac with mosh, ssh has to be able to find
+mosh-server. zsh reads only ~/.zshenv for that, not ~/.zshrc, so add
+this to ~/.zshenv on this Mac:
+
+    export PATH="$PREFIX:\$PATH"
+
+or name it from the other end:
+
+    mosh --server=$PREFIX/mosh-server user@this-mac
+
+Connecting from this Mac to another machine needs neither.

@@ -1,0 +1,10 @@
+bin	755	bin/mosh	mosh	-
+bin	755	bin/mosh-client	mosh-client	-
+bin	755	bin/mosh-server	mosh-server	-
+man1	644	share/man/man1/mosh.1	mosh.1	-
+man1	644	share/man/man1/mosh-client.1	mosh-client.1	-
+man1	644	share/man/man1/mosh-server.1	mosh-server.1	-
+completion-bash	644	completion/mosh.bash	mosh	-
+doc	644	README.md	README.md	-
+doc	644	LICENSE	LICENSE	-
+doc	644	LICENSE-protobuf	LICENSE-protobuf	-
