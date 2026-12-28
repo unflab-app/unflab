@@ -89,7 +89,8 @@ for f in "$@"; do
     # never staged into a package. The docs generator, prereqs, bump,
     # check-updates, releng and release-plan likewise touch no artefact --
     # verified with build-key.sh, which does not hash any of them. The
-    # worker pool builds separately from the workflow this decides for.
+    # worker pool builds separately from the workflow this decides for,
+    # and tend only re-runs what that started.
     docs/*|\
     site-extra/*|\
     scripts/generate-docs.py|\
@@ -111,9 +112,12 @@ for f in "$@"; do
     .github/workflows/check-updates.yml|\
     .github/workflows/remind.yml|\
     .github/workflows/pool.yml|\
+    .github/workflows/tend.yml|\
     .github/actions/worker-pool/*|\
     scripts/pool-plan.sh|\
     scripts/pool-build.sh|\
+    scripts/tend.mjs|\
+    scripts/tend.test.mjs|\
     .github/workflows/release.yml)
       : ;;
 

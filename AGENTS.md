@@ -450,6 +450,25 @@ building the same thing.
 
 It is run by hand, and nothing uses its archives yet.
 
+### Retrying
+
+`scripts/tend.mjs`, run hourly by `.github/workflows/tend.yml`, re-runs
+the jobs that got no runner in the newest Build on `main`, the Build of
+each open pull request, and the newest worker pool round. If none turn
+up it waits longer between tries, up to four hours.
+
+A job that really failed is re-run once. If it fails again, or something
+happens the script doesn't recognise, it sends a Pushover message and
+leaves the run alone. It also sends one for each whole day without a
+runner. It never starts a build or touches a release.
+
+    GITHUB_REPOSITORY=unflab-app/unflab GH_TOKEN=$(gh auth token) \
+      scripts/tend.mjs --dry-run                   # what it would do now
+    gh workflow disable tend.yml                   # stop it
+
+It needs only Node and its environment, so cron on another machine can
+run it if GitHub's schedule proves unreliable.
+
 ### Cutting one
 
 Run the **Release** workflow by hand: Actions → Release → Run
