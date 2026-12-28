@@ -25,18 +25,23 @@ unflab_build() {
   # the -e (filename encoding) option is silently compiled out.
   #
   # BUILD_STATIC links libunshield into the binary; the default is a
-  # shared libunshield.dylib reached by an rpath into the install prefix.
-  # src/CMakeLists.txt sets that rpath whatever the library type, so
-  # install rpaths are skipped too; with nothing to find, it's dead weight
-  # pointing into the build tree, and the gate rejects it.
+  # shared libunshield.dylib reached by an rpath. src/CMakeLists.txt sets
+  # that rpath whatever the library type, so install rpaths are skipped
+  # too; with nothing to find, it's dead weight.
+  #
+  # BUILD_STATIC also makes CMake look only for a static zlib, which macOS
+  # doesn't have, so it is given the SDK's stub for the system one.
   #
   # OpenSSL is disabled outright rather than just bypassed with
   # USE_OUR_OWN_MD5, so a Homebrew copy on the build machine can't be
   # picked up by any other route.
+  local zlib
+  zlib="$(xcrun --show-sdk-path)/usr/lib/libz.tbd"
   LDFLAGS="-liconv${LDFLAGS:+ $LDFLAGS}" cmake -S . -B build \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$BUILD_DIR/../install" \
     -DBUILD_STATIC=ON \
+    -DZLIB_LIBRARY="$zlib" \
     -DCMAKE_SKIP_INSTALL_RPATH=ON \
     -DUSE_OUR_OWN_MD5=ON \
     -DCMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON \
