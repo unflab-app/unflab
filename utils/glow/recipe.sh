@@ -6,13 +6,13 @@
 # `unflab --info` reads better through it.
 
 UNFLAB_NAME=glow
-UNFLAB_VERSION=3.1.0
+UNFLAB_VERSION=3.1.1
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://github.com/charmbracelet/glow
 UNFLAB_LICENSE=MIT
-UNFLAB_SOURCE=https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow-3.1.0.tar.gz
+UNFLAB_SOURCE=https://github.com/charmbracelet/glow/releases/download/v3.1.1/glow-3.1.1.tar.gz
 UNFLAB_CHECK=github:charmbracelet/glow
-UNFLAB_SHA256=9a4156091df22c97655713d9d1215b4a106cea51740e72afac759330b7d485f2
+UNFLAB_SHA256=f06bc39f91cd83af3f06798509464fcebee0ae3bb8907e6eca6c5b30518c0b0a
 UNFLAB_ATTEST='sha256:https://github.com/charmbracelet/glow/releases/download/v$V/checksums.txt'
 UNFLAB_TOOLCHAIN="go"
 UNFLAB_CLASS=3
