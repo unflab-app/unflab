@@ -8,13 +8,13 @@
 # file, linked against nothing but libSystem.
 
 UNFLAB_NAME=doggo
-UNFLAB_VERSION=1.5.0
+UNFLAB_VERSION=1.5.1
 UNFLAB_VERSION_FLAG=--version
 UNFLAB_HOMEPAGE=https://doggo.mrkaran.dev/
 UNFLAB_LICENSE=GPL-3.0-or-later
-UNFLAB_SOURCE=https://github.com/mr-karan/doggo/archive/refs/tags/v1.5.0.tar.gz
+UNFLAB_SOURCE=https://github.com/mr-karan/doggo/archive/refs/tags/v1.5.1.tar.gz
 UNFLAB_CHECK=github:mr-karan/doggo
-UNFLAB_SHA256=b69036fa3d0d44e5097e60bb866710b6c0dbd3b8864c61915a8ce16d17aa2ba4
+UNFLAB_SHA256=45c4661e87e6283b3861a716c7e9aca7352b8a49f5c077ce2a8f0ab983b4ccc3
 UNFLAB_ATTEST='none:GitHub auto-generated tag archive; upstream publishes no checksum for it'
 UNFLAB_TOOLCHAIN="go"
 UNFLAB_CLASS=3
