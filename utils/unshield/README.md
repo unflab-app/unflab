@@ -28,7 +28,7 @@ to add it — it won't edit your shell config without asking.
 ## Upstream
 
 - Home: https://github.com/twogood/unshield
-- Version: 1.6.2
+- Version: 1.7.0
 - Licence: MIT (see `LICENSE`)
 
 `unshield` is David Eriksson's work, not this project's. unflab only
